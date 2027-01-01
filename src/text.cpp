@@ -227,12 +227,14 @@ const Glyph &glyph(unsigned cp,int size) {
     return it->second;
 }
 }
-int IntuiTextLength(const Text &s,int size) {
+static Strings splitLines(const Text &,int,int);
+int IntuiTextLength(const Text &s,int size,int width,Strings *lines) {
+    if(lines) *lines=splitLines(s,width,size);
     int n=0;
     for(size_t i=0;i<s.size();) n+=glyph(codepoint(s,i),size).advance;
     return n;
 }
-Strings wrap(const Text &s,int width,int size) {
+static Strings splitLines(const Text &s,int width,int size) {
     Strings rows;
     Text line;
     int x=0;

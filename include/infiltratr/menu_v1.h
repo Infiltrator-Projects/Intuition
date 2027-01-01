@@ -9,7 +9,7 @@ extern "C" {
 
 /* Shared by GadTools and Intuition. All strings are borrowed UTF-8.
    Keep the groups, items and strings alive while the layout is in use. */
-#define IF_MENU_ABI 1u
+#define IF_MENU_ABI 2u
 #define IF_MENU_LIMIT 32
 #define IF_MENU_ITEM_LIMIT 4096
 

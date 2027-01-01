@@ -31,11 +31,17 @@ typedef struct IfMenuPageV1 {
 } IfMenuPageV1;
 
 /* One state per application window. Initialise or reset after layout changes. */
+struct IfMenuCanvasV1;
+struct IfMenuColoursV1;
 typedef struct IfMenuStateV1 {
     uint32_t size, version;
     const IfMenuLayoutV1 *layout;
     int32_t depth, hover, x, y;
     IfMenuPageV1 pages[IF_MENU_LIMIT];
+    /* Per-strip event and refresh handlers installed by SetMenuStrip. */
+    int (*popup)(struct IfMenuStateV1 *,int32_t,int32_t,int32_t);
+    uint32_t (*input)(struct IfMenuStateV1 *,const IfMenuEventV1 *,const char **);
+    int (*paint)(const struct IfMenuStateV1 *,const struct IfMenuCanvasV1 *,const struct IfMenuColoursV1 *);
 } IfMenuStateV1;
 
 /* Rounds, lines, fills and check marks are painted directly into the host's
@@ -59,10 +65,6 @@ int SetMenuStrip(IfMenuStateV1 *state, uint32_t capacity, const IfMenuLayoutV1 *
 void OnMenu(IfMenuItemV1 *item);
 void OffMenu(IfMenuItemV1 *item);
 const IfMenuItemV1 *ItemAddress(const IfMenuLayoutV1 *layout, int32_t group, int32_t index);
-
-int ShowMenu(IfMenuStateV1 *,int32_t group,int32_t x,int32_t y);
-uint32_t MenuInput(IfMenuStateV1 *,const IfMenuEventV1 *,const char **command);
-int DrawMenuStrip(const IfMenuStateV1 *,const IfMenuCanvasV1 *,const IfMenuColoursV1 *);
 
 #ifdef __cplusplus
 }

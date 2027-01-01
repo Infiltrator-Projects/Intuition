@@ -1,11 +1,9 @@
 {
     global:
-        ShowMenu; MenuInput; DrawMenuStrip;
-        SetMenuStrip; ItemAddress; OnMenu; OffMenu;
+        OpenScreen; CloseScreen;
         OpenWindow; CloseWindow; WindowLimits; SetWindowTitles;
+        SetMenuStrip; ItemAddress; OnMenu; OffMenu;
         Request; EndRequest; EasyRequestArgs; ActivateGadget; DoubleClick;
         BeginRefresh; EndRefresh; IntuiTextLength; PrintIText; DrawImage; DrawBorder;
-        wrap; parseColour;
-        FillBox; DrawRoundBox; DrawLine; DrawCircle; DrawIcon; OpenDisplay; FullScreen; CopyToClipboard; PasteFromClipboard; GetWindowEvent;
     local: *;
 };

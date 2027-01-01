@@ -136,21 +136,20 @@ struct Canvas {
     Box clip;
     explicit Canvas(int width,int height);
     Colour &at(int x,int y) { return pixels[size_t(y)*w+x]; }
-    void fill(Box b,Colour c);
-    void round(Box b,int radius,Colour c);
-    void line(double x,double y,double xx,double yy,Colour c,double thick=1.6);
-    void circle(int x,int y,int r,Colour c,double thick=1.6);
-    void icon(Box box,const Text &id,Colour c);
+    virtual ~Canvas()=default;
+    virtual void fill(Box b,Colour c)=0;
+    virtual void round(Box b,int radius,Colour c)=0;
+    virtual void line(double x,double y,double xx,double yy,Colour c,double thick=1.6)=0;
+    virtual void circle(int x,int y,int r,Colour c,double thick=1.6)=0;
+    virtual void icon(Box box,const Text &id,Colour c)=0;
 };
 extern "C" {
 void DrawBorder(Canvas &,Box,Colour);
 void PrintIText(Canvas &,Box,const Text &,Colour colour=ink,int size=14,int alignment=-1);
 void DrawImage(Canvas &,Box,const Raster &,double zoom,double dx=0,double dy=0,
                bool smooth=true,int alpha=0,Colour matte=0xffffff);
-int IntuiTextLength(const Text &,int size=14);
+int IntuiTextLength(const Text &,int size=14,int width=0,Strings *lines=nullptr);
 }
-extern "C" Strings wrap(const Text &s,int width,int size=14);
-extern "C" Colour parseColour(const Text &s,Colour fallback);
 inline Colour blend(Colour dst,Colour src,unsigned coverage) {
     if(coverage>=255) return src&0xffffff;
     unsigned a=coverage+(coverage>>7), b=256-a;

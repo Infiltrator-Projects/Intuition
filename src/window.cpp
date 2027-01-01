@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "window.hpp"
+#include "surface.hpp"
 #include <cerrno>
 #include <poll.h>
 #include <sys/socket.h>
@@ -40,7 +41,54 @@ Text authorisation(const Text &display) {
     return {};
 }
 }
-void Display::sendBytes(const void *p,size_t n) {
+class NativeScreen final : public Display {
+    int fd=-1;
+    Id root=0,base=0,mask=0,step=0,serial=0,gc=0;
+    unsigned depth=0,limit=0,firstKey=0,count=0;
+    std::vector<std::array<unsigned,2>> keys;
+    std::map<Text,Id> names;
+    std::deque<Bytes> events;
+    Bytes clipboard;
+    struct Transfer { Id client,property; size_t position; int64_t until; };
+    std::vector<Transfer> transfers;
+    Id dragSource=0,dragFormat=0,owner=0;
+    void enterDrag(const Bytes &);
+    void finishDrag(Id,bool);
+    uint16_t sequence=0;
+    Id allocate();
+    void connectLocal();
+    void sendBytes(const void *,size_t);
+    Bytes readBytes(size_t);
+    Bytes packet();
+    void issue(Bytes);
+    Bytes reply(Bytes);
+    void keymap();
+    void offer(const Bytes &);
+    void advance(Id,Id);
+    void convert(Id,Id,Id,unsigned);
+    void selection(const Bytes &,Event &);
+public:
+    void initialise();
+    explicit NativeScreen(WindowStyle options):Display(std::move(options)) {initialise();}
+    ~NativeScreen() override {if(fd>=0) ::close(fd);}
+    Id atom(const Text &);
+    void property(Id,Id,Id,unsigned,const void *,size_t);
+    void client(Id,Id,std::array<Id,5>,bool wm=false);
+    Id create(const Text &,int,int,Id);
+    void title(Id,const Text &);
+    void destroy(Id);
+    void show(Id,const Canvas &);
+    void fullscreen(Id,bool) override;
+    void copy(Id,Bytes) override;
+    void paste(Id) override;
+    Event pollEvent(int timeout) override;
+};
+
+Display *OpenScreen(WindowStyle options) {return new NativeScreen(std::move(options));}
+void CloseScreen(Display *screen) {delete screen;}
+static NativeScreen &native(Display &screen) {return static_cast<NativeScreen &>(screen);}
+
+void NativeScreen::sendBytes(const void *p,size_t n) {
     auto *data=static_cast<const uint8_t *>(p);
     while(n) {
         ssize_t done=::send(fd,data,n,MSG_NOSIGNAL);
@@ -49,7 +97,7 @@ void Display::sendBytes(const void *p,size_t n) {
         data+=done; n-=size_t(done);
     }
 }
-Bytes Display::readBytes(size_t n) {
+Bytes NativeScreen::readBytes(size_t n) {
     Bytes b(n);
     for(size_t pos=0;pos<n;) {
         ssize_t k=::read(fd,b.data()+pos,n-pos);
@@ -59,7 +107,7 @@ Bytes Display::readBytes(size_t n) {
     }
     return b;
 }
-void Display::connectLocal() {
+void NativeScreen::connectLocal() {
     auto address=env("DISPLAY");
     if(address.rfind("unix:",0)==0) address.erase(0,4);
     if(address.empty() || address[0]!=':') throw std::runtime_error("A local X11 or XWayland display is required.");
@@ -110,7 +158,7 @@ void Display::connectLocal() {
     }
     if(!formats.count(depth) || !trueColour) throw std::runtime_error("An RGB display is required.");
 }
-void Display::initialise() {
+void NativeScreen::initialise() {
     try {
         connectLocal();
         gc=allocate();
@@ -122,17 +170,17 @@ void Display::initialise() {
     } catch(...) { if(fd>=0) ::close(fd); throw; }
 }
 
-Id Display::allocate() {
+Id NativeScreen::allocate() {
     serial+=step;
     if(!serial || (serial&~mask)) throw std::runtime_error("Display resources exhausted.");
     return base|serial;
 }
-void Display::issue(Bytes b) {
+void NativeScreen::issue(Bytes b) {
     if(b.size()>limit || b.size()%4) throw std::runtime_error("Invalid display packet.");
     b[2]=uint8_t(b.size()/4); b[3]=uint8_t(b.size()/1024);
     sendBytes(b.data(),b.size()); ++sequence;
 }
-Bytes Display::packet() {
+Bytes NativeScreen::packet() {
     auto b=readBytes(32);
     if(b[0]==1 || (b[0]&127)==35) {
         auto extra=u32(b,4);
@@ -142,7 +190,7 @@ Bytes Display::packet() {
     }
     return b;
 }
-Bytes Display::reply(Bytes b) {
+Bytes NativeScreen::reply(Bytes b) {
     issue(std::move(b));
     for(;;) {
         auto answer=packet();
@@ -154,7 +202,7 @@ Bytes Display::reply(Bytes b) {
         events.push_back(std::move(answer));
     }
 }
-void Display::keymap() {
+void NativeScreen::keymap() {
     auto b=reply(request(101,0,{firstKey|(count<<8)}));
     keys.resize(count);
     for(unsigned i=0;i<count;++i) {
@@ -164,39 +212,39 @@ void Display::keymap() {
         keys[i]={a,altCode};
     }
 }
-Id Display::atom(const Text &s) {
+Id NativeScreen::atom(const Text &s) {
     auto found=names.find(s);
     if(found!=names.end()) return found->second;
     auto r=request(16,0,{Id(s.size())});
     append(r,s.data(),s.size());
     return names[s]=u32(reply(std::move(r)),8);
 }
-void Display::property(Id w,Id name,Id type,unsigned bits,const void *data,size_t n) {
+void NativeScreen::property(Id w,Id name,Id type,unsigned bits,const void *data,size_t n) {
     auto p=request(18,0,{w,name,type,bits,Id(n/(bits/8))});
     append(p,data,n); issue(std::move(p));
 }
-void Display::client(Id w,Id type,std::array<Id,5> args,bool wm) {
+void NativeScreen::client(Id w,Id type,std::array<Id,5> args,bool wm) {
     auto b=request(25,0,{wm?root:w,wm?0x180000u:0u,33|(32u<<8),w,type});
     append(b,args.data(),sizeof(args)); issue(std::move(b));
 }
-void Display::title(Id w,const Text &s) {
+void NativeScreen::title(Id w,const Text &s) {
     property(w,39,31,8,s.data(),std::min(size_t(2048),s.size()));
     property(w,atom("_NET_WM_NAME"),atom("UTF8_STRING"),8,s.data(),std::min(size_t(2048),s.size()));
 }
-Id OpenWindow(Display &d,const Text &name,int w,int h) {return d.create(name,w,h,0);}
-void CloseWindow(Display &d,Id id) {d.destroy(id);}
-Id Request(Display &d,Id parent,const Text &name,int w,int h) {return d.create(name,w,h,parent);}
+Id OpenWindow(Display &d,const Text &name,int w,int h) {return native(d).create(name,w,h,0);}
+void CloseWindow(Display &d,Id id) {native(d).destroy(id);}
+Id Request(Display &d,Id parent,const Text &name,int w,int h) {return native(d).create(name,w,h,parent);}
 void EndRequest(Display &d,Id id) {CloseWindow(d,id);}
-void SetWindowTitles(Display &d,Id id,const Text &caption) {d.title(id,caption);}
+void SetWindowTitles(Display &d,Id id,const Text &caption) {native(d).title(id,caption);}
 void WindowLimits(Display &d,Id id,int minW,int minH,int maxW,int maxH) {
     std::array<Id,18> hints{};
     hints[0]=(maxW>0 && maxH>0)?48:16;
     hints[5]=std::max(1,minW); hints[6]=std::max(1,minH);
     hints[7]=std::max(minW,maxW); hints[8]=std::max(minH,maxH);
-    d.property(id,40,41,32,hints.data(),sizeof(hints));
+    native(d).property(id,40,41,32,hints.data(),sizeof(hints));
 }
-Canvas BeginRefresh(const Window &w) {return Canvas(w.w,w.h);}
-void EndRefresh(const Window &w,const Canvas &c) {w.display.show(w.id,c);}
+std::unique_ptr<Canvas> BeginRefresh(const Window &w) {return std::make_unique<Surface>(w.w,w.h);}
+void EndRefresh(const Window &w,const Canvas &c) {native(w.display).show(w.id,c);}
 bool DoubleClick(unsigned previous,unsigned current,unsigned interval) {
     return current-previous<interval;
 }
@@ -207,12 +255,13 @@ bool ActivateGadget(int &focus,int target,int count,bool &dirty) {
 int EasyRequestArgs(Window &parent,const Text &title,const Text &message,Strings actions,
                     int def,RequestPresenter present) {
     if(!present || actions.empty()) return -1;
-    auto lines=wrap(message,410);
+    Strings lines;
+    IntuiTextLength(message,14,410,&lines);
     int height=std::clamp(110+int(lines.size())*22,152,516);
     def=std::clamp(def,0,int(actions.size())-1);
     return present(parent,title,lines,std::move(actions),def,466,height);
 }
-Id Display::create(const Text &caption,int w,int h,Id parent) {
+Id NativeScreen::create(const Text &caption,int w,int h,Id parent) {
     auto id=allocate();
     constexpr unsigned input=1|4|8|32|64|(1<<15)|(1<<17)|(1<<21)|(1<<22);
     issue(request(1,0,{id,root,pair((width-w)/2,(height-h)/2),pair(w,h),pair(0,1),0,
@@ -236,7 +285,7 @@ Id Display::create(const Text &caption,int w,int h,Id parent) {
     WindowLimits(*this,id,fixed?w:std::min(w,style.minWidth),fixed?h:std::min(h,style.minHeight),
                  fixed?w:0,fixed?h:0);
     if(style.logo) {
-        Canvas logo(48,48); style.logo(logo,0,0,48);
+        Surface logo(48,48); style.logo(logo,0,0,48);
         std::vector<Id> icon={48,48};
         for(auto c:logo.pixels) icon.push_back(0xff000000|c);
         if(icon.size()*4+24<limit) property(id,atom("_NET_WM_ICON"),6,32,icon.data(),icon.size()*4);
@@ -244,11 +293,11 @@ Id Display::create(const Text &caption,int w,int h,Id parent) {
     issue(request(8,0,{id}));
     return id;
 }
-void Display::destroy(Id id) { issue(request(4,0,{id})); }
-void Display::fullscreen(Id id,bool on) {
+void NativeScreen::destroy(Id id) { issue(request(4,0,{id})); }
+void NativeScreen::fullscreen(Id id,bool on) {
     client(id,atom("_NET_WM_STATE"),{on?1u:0u,atom("_NET_WM_STATE_FULLSCREEN"),0,1,0},true);
 }
-void Display::show(Id id,const Canvas &canvas) {
+void NativeScreen::show(Id id,const Canvas &canvas) {
     int w=canvas.w,h=canvas.h;
     auto buffer=allocate();
     issue(request(53,depth,{buffer,id,pair(w,h)}));
@@ -264,12 +313,12 @@ void Display::show(Id id,const Canvas &canvas) {
     issue(request(54,0,{buffer}));
 }
 
-void Display::copy(Id win,Bytes png) {
+void NativeScreen::copy(Id win,Bytes png) {
     if(png.empty()) throw std::runtime_error("The picture could not be copied.");
     clipboard=std::move(png); owner=win; transfers.clear();
     issue(request(22,0,{win,atom("CLIPBOARD"),0}));
 }
-void Display::offer(const Bytes &b) {
+void NativeScreen::offer(const Bytes &b) {
     Id time=u32(b,4),client=u32(b,12),selection=u32(b,16),target=u32(b,20),prop=u32(b,24);
     if(!prop) prop=target;
     if(selection!=atom("CLIPBOARD") || clipboard.empty() || !owner || client==owner) prop=0;
@@ -287,7 +336,7 @@ void Display::offer(const Bytes &b) {
     } else prop=0;
     issue(request(25,0,{client,0,31,time,client,selection,target,prop,0,0}));
 }
-void Display::advance(Id client,Id prop) {
+void NativeScreen::advance(Id client,Id prop) {
     for(auto it=transfers.begin();it!=transfers.end();++it) {
         if(it->client!=client || it->property!=prop) continue;
         size_t n=std::min<size_t>(limit-24,clipboard.size()-it->position);
@@ -297,11 +346,11 @@ void Display::advance(Id client,Id prop) {
         break;
     }
 }
-void Display::convert(Id win,Id which,Id type,unsigned time) {
+void NativeScreen::convert(Id win,Id which,Id type,unsigned time) {
     issue(request(24,0,{win,which,type,atom("_INTUITION_SELECTION"),time}));
 }
-void Display::paste(Id win) { convert(win,atom("CLIPBOARD"),atom("UTF8_STRING"),0); }
-void Display::enterDrag(const Bytes &b) {
+void NativeScreen::paste(Id win) { convert(win,atom("CLIPBOARD"),atom("UTF8_STRING"),0); }
+void NativeScreen::enterDrag(const Bytes &b) {
     dragSource=u32(b,12);dragFormat=0;
     if(!dragSource) return;
     std::vector<Id> offered;
@@ -317,12 +366,12 @@ void Display::enterDrag(const Bytes &b) {
         if(std::find(offered.begin(),offered.end(),type)!=offered.end()) {dragFormat=type;break;}
     }
 }
-void Display::finishDrag(Id target,bool accepted) {
+void NativeScreen::finishDrag(Id target,bool accepted) {
     if(dragSource) client(dragSource,atom("XdndFinished"),
                          {target,accepted?1u:0u,accepted?atom("XdndActionCopy"):0u,0,0});
     dragSource=dragFormat=0;
 }
-void Display::selection(const Bytes &b,Event &e) {
+void NativeScreen::selection(const Bytes &b,Event &e) {
     e.window=u32(b,8);
     Id which=u32(b,12),prop=u32(b,20);
     bool drop=which==atom("XdndSelection");
@@ -348,7 +397,7 @@ void Display::selection(const Bytes &b,Event &e) {
     }
     if(drop) finishDrag(e.window,e.kind==Event::drop);
 }
-Event Display::pollEvent(int timeout) {
+Event NativeScreen::pollEvent(int timeout) {
     Event e;
     Bytes b;
     auto now=nowUs();

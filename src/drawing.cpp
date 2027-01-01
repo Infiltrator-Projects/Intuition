@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-#include "base.hpp"
-#include <cstdio>
+#include "surface.hpp"
 
 Canvas::Canvas(int width,int height):w(width),h(height),clip{0,0,w,h} {
     if(w<=0 || h<=0 || size_t(w)*h>67108864) throw std::runtime_error("Window is too large.");
     pixels.resize(size_t(w)*h);
 }
-void Canvas::fill(Box b,Colour colour) {
+void Surface::fill(Box b,Colour colour) {
     b=clip.cut(b); if(!b.w) return;
     for(int y=b.y;y<b.bottom();y++) std::fill_n(&at(b.x,y),b.w,colour);
 }
@@ -14,7 +13,7 @@ void DrawBorder(Canvas &canvas,Box b,Colour c) {
     canvas.fill({b.x,b.y,b.w,1},c); canvas.fill({b.x,b.bottom()-1,b.w,1},c);
     canvas.fill({b.x,b.y,1,b.h},c); canvas.fill({b.right()-1,b.y,1,b.h},c);
 }
-void Canvas::round(Box b,int r,Colour c) {
+void Surface::round(Box b,int r,Colour c) {
     r=std::min({r,b.h/2,b.w/2});
     if(r<=0) {fill(b,c); return;}
     fill({b.x,b.y+r,b.w,b.h-2*r},c);
@@ -25,7 +24,7 @@ void Canvas::round(Box b,int r,Colour c) {
         fill({b.x+s,b.bottom()-i-1,b.w-2*s,1},c);
     }
 }
-void Canvas::line(double x,double y,double xx,double yy,Colour c,double t) {
+void Surface::line(double x,double y,double xx,double yy,Colour c,double t) {
     double a=xx-x,b=yy-y,len=a*a+b*b;
     int r=int(t*.5+2);
     Box rect=clip.cut({int(std::min(x,xx))-r,int(std::min(y,yy))-r,int(std::abs(a))+2*r+2,int(std::abs(b))+2*r+2});
@@ -36,20 +35,12 @@ void Canvas::line(double x,double y,double xx,double yy,Colour c,double t) {
         at(i,j)=blend(at(i,j),c,unsigned(255*alpha));
     }
 }
-void Canvas::circle(int x,int y,int r,Colour c,double t) {
+void Surface::circle(int x,int y,int r,Colour c,double t) {
     double u=x+r,v=y;
     for(int i=1;i<=32;i++) {
         double a=i*.19634954084936207,xx=x+r*std::cos(a),yy=y+r*std::sin(a);
         line(u,v,xx,yy,c,t); u=xx; v=yy;
     }
-}
-Colour parseColour(const Text &s,Colour fallback) {
-    unsigned r,g,b;
-    if(s.size()==7 && s[0]=='#' && s.find_first_not_of("0123456789abcdefABCDEF",1)==Text::npos)
-        return std::stoul(s.substr(1),nullptr,16);
-    if(std::sscanf(s.c_str(),"rgb(%3u,%3u,%3u)",&r,&g,&b)==3 && r<256 && g<256 && b<256)
-        return r<<16|g<<8|b;
-    return fallback;
 }
 void DrawImage(Canvas &canvas,Box box,const Raster &im,double zoom,double dx,double dy,bool smooth,int alpha,Colour matte) {
     if(im.cols<=0 || im.rows<=0 || size_t(im.cols)*im.rows>im.pixels.size() || !(zoom>0)) return;
@@ -85,7 +76,7 @@ void DrawImage(Canvas &canvas,Box box,const Raster &im,double zoom,double dx,dou
         }
     }
 }
-void Canvas::icon(Box b,const Text &id,Colour c) {
+void Surface::icon(Box b,const Text &id,Colour c) {
     int x=b.x+b.w/2,y=b.y+b.h/2;
     auto l=[&](int a,int d,int u,int v){line(x+a,y+d,x+u,y+v,c);};
     if(id=="open" || id=="folder") {

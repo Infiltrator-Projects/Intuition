@@ -5,6 +5,7 @@ The independent Debian package and native installer place `intuition.so` in `/Sy
 
 ## Windows
 
+Use `OpenScreen` and `CloseScreen` to manage the display connection.
 Use `OpenWindow`, `CloseWindow`, `WindowLimits` and `SetWindowTitles` for desktop windows.
 Parented windows use `Request` and `EndRequest`. The caller supplies its icon, window class and sizing policy.
 `EasyRequestArgs` prepares a message. `ActivateGadget` selects focus and `DoubleClick` compares event times.
@@ -13,8 +14,6 @@ Parented windows use `Request` and `EndRequest`. The caller supplies its icon, w
 ## Menus
 
 `SetMenuStrip` attaches the layout for a window. `ItemAddress` looks up an entry.
-`OnMenu` and `OffMenu` change availability. `ShowMenu` opens a popup.
-`MenuInput` handles keyboard and pointer events and returns the selected command.
-`DrawMenuStrip` draws the menu bar and any open menu.
+`OnMenu` and `OffMenu` change availability. Intuition handles pointer events, shortcuts and painting on the attached strip.
 
-The names follow the Amiga functions where applicable. The calling conventions use native C++17 types.
+The public names follow intuition.library in AmigaOS 2.04. The arguments and ownership rules use this project's C++17 types.

@@ -30,6 +30,10 @@ const Item *ItemAddress(const Layout *l, int32_t group, int32_t index)
     return &l->groups[group].items[index];
 }
 
+static int showPopup(State *,int32_t,int32_t,int32_t);
+static uint32_t processInput(State *,const IfMenuEventV1 *,const char **);
+static int paintStrip(const State *,const Canvas *,const IfMenuColoursV1 *);
+
 int SetMenuStrip(State *s, uint32_t capacity, const Layout *l)
 {
     if (!s || capacity < sizeof(*s) || !l || l->size < sizeof(*l) ||
@@ -52,6 +56,9 @@ int SetMenuStrip(State *s, uint32_t capacity, const Layout *l)
     s->size = sizeof(*s);
     s->version = IF_MENU_ABI;
     s->layout = l;
+    s->popup = showPopup;
+    s->input = processInput;
+    s->paint = paintStrip;
     s->hover = -1;
     return 1;
 }
@@ -89,7 +96,7 @@ static Rect panel(const State *s)
                   clamp(s->y, top, l->height - h), m->width, h};
 }
 
-int ShowMenu(State *s, int32_t group, int32_t x, int32_t y)
+static int showPopup(State *s, int32_t group, int32_t x, int32_t y)
 {
     if (!valid(s) || group < 0 || group >= s->layout->count) return 0;
     s->depth = 1;
@@ -130,7 +137,7 @@ static void reveal(State *s)
 static void title(State *s, int group, int keyboard)
 {
     const Layout *l = s->layout;
-    ShowMenu(s, group, l->metrics[group].title.x, l->bar_height);
+    showPopup(s, group, l->metrics[group].title.x, l->bar_height);
     if (keyboard) {
         s->pages[0].selected = next_item(&l->groups[group], -1, 1);
         reveal(s);
@@ -242,7 +249,7 @@ static int row_at(const State *s, int x, int y)
     return -1;
 }
 
-uint32_t MenuInput(State *s, const IfMenuEventV1 *e, const char **command)
+static uint32_t processInput(State *s, const IfMenuEventV1 *e, const char **command)
 {
     if (!command) return IF_MENU_PASS;
     *command = NULL;
@@ -347,7 +354,7 @@ static void tick(const Layout *l, const Canvas *c, Rect r, uint32_t colour)
     }
 }
 
-int DrawMenuStrip(const State *s, const Canvas *c, const IfMenuColoursV1 *colours)
+static int paintStrip(const State *s, const Canvas *c, const IfMenuColoursV1 *colours)
 {
     if (!valid(s) || !c || c->size < sizeof(*c) || !c->pixels || !c->text || !c->measure) return 0;
     const Layout *l = s->layout;

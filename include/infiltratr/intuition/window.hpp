@@ -28,51 +28,24 @@ struct WindowStyle {
     int minWidth=360,minHeight=240;
     bool modal=false,resizableRequest=false;
 };
+// OpenScreen owns the connection. Application code only sees the screen and
+// its native event and selection operations, never the display protocol.
 class Display {
-    int fd=-1;
-    Id root=0,base=0,mask=0,step=0,serial=0,gc=0;
-    unsigned depth=0,limit=0,firstKey=0,count=0;
-    std::vector<std::array<unsigned,2>> keys;
-    std::map<Text,Id> names;
-    std::deque<Bytes> events;
-    Bytes clipboard;
-    struct Transfer { Id client,property; size_t position; int64_t until; };
-    std::vector<Transfer> transfers;
-    Id dragSource=0,dragFormat=0,owner=0;
-    void enterDrag(const Bytes &);
-    void finishDrag(Id,bool);
-    uint16_t sequence=0;
-    Id allocate();
-    void connectLocal();
-    void sendBytes(const void *,size_t);
-    Bytes readBytes(size_t);
-    Bytes packet();
-    void issue(Bytes);
-    Bytes reply(Bytes);
-    void keymap();
-    void offer(const Bytes &);
-    void advance(Id,Id);
-    void convert(Id,Id,Id,unsigned);
-    void selection(const Bytes &,Event &);
+protected:
+    explicit Display(WindowStyle options):style(std::move(options)) {}
 public:
+    Display(const Display &)=delete;
+    virtual ~Display()=default;
     int width=0,height=0;
     const WindowStyle style;
-    void initialise();
-    explicit Display(WindowStyle options):style(std::move(options)) {initialise();}
-    Display(const Display &)=delete;
-    ~Display() {if(fd>=0) ::close(fd);}
-    Id atom(const Text &);
-    void property(Id,Id,Id,unsigned,const void *,size_t);
-    void client(Id,Id,std::array<Id,5>,bool wm=false);
-    Id create(const Text &,int,int,Id);
-    void title(Id,const Text &);
-    void destroy(Id);
-    void show(Id,const Canvas &);
-    void fullscreen(Id,bool);
-    void copy(Id,Bytes);
-    void paste(Id);
-    Event pollEvent(int timeout);
+    virtual void fullscreen(Id,bool)=0;
+    virtual void copy(Id,Bytes)=0;
+    virtual void paste(Id)=0;
+    virtual Event pollEvent(int timeout)=0;
 };
+extern "C" Display *OpenScreen(WindowStyle);
+extern "C" void CloseScreen(Display *);
+using Screen=std::unique_ptr<Display,decltype(&CloseScreen)>;
 struct Window;
 using RequestPresenter=int (*)(Window &,const Text &,const Strings &,Strings,int,int,int);
 // First-party C++ types, with stable entry point names for dynamic linking.
@@ -83,7 +56,7 @@ Id Request(Display &,Id,const Text &,int,int);
 void EndRequest(Display &,Id);
 void SetWindowTitles(Display &,Id,const Text &);
 void WindowLimits(Display &,Id,int minW,int minH,int maxW,int maxH);
-Canvas BeginRefresh(const Window &);
+std::unique_ptr<Canvas> BeginRefresh(const Window &);
 void EndRefresh(const Window &,const Canvas &);
 bool DoubleClick(unsigned previous,unsigned current,unsigned interval);
 bool ActivateGadget(int &focus,int target,int count,bool &dirty);
