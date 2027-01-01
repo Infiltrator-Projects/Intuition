@@ -1,13 +1,55 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "surface.hpp"
+#include <infiltratr/graphics.hpp>
+#include <dlfcn.h>
+
+namespace {
+template<class Function>
+Function bind(void *library,const char *name) {
+    auto entry=dlsym(library,name);
+    if(!entry) throw std::runtime_error(Text("Missing graphics.so function ")+name);
+    return reinterpret_cast<Function>(entry);
+}
+struct Graphics {
+    void *library;
+    decltype(&graphics::RectFill) RectFill;
+    decltype(&graphics::Move) Move;
+    decltype(&graphics::Draw) Draw;
+    decltype(&graphics::DrawEllipse) DrawEllipse;
+    Graphics():library(dlopen("/System/Libraries/graphics.so",RTLD_NOW|RTLD_LOCAL)) {
+        if(!library) throw std::runtime_error("Cannot load graphics.so");
+        try {
+            RectFill=bind<decltype(RectFill)>(library,"RectFill");
+            Move=bind<decltype(Move)>(library,"Move");
+            Draw=bind<decltype(Draw)>(library,"Draw");
+            DrawEllipse=bind<decltype(DrawEllipse)>(library,"DrawEllipse");
+        } catch(...) {
+            dlclose(library);
+            throw;
+        }
+    }
+    Graphics(const Graphics &)=delete;
+    ~Graphics() {dlclose(library);}
+};
+const Graphics &raster() {
+    static const Graphics module;
+    return module;
+}
+graphics::RastPort port(Canvas &c,Colour colour,double width=1.6) {
+    auto clip=Box{0,0,c.w,c.h}.cut(c.clip);
+    return {c.pixels.data(),c.pixels.size(),c.w,c.h,
+            clip.x,clip.y,clip.right(),clip.bottom(),colour,width};
+}
+}
 
 Canvas::Canvas(int width,int height):w(width),h(height),clip{0,0,w,h} {
     if(w<=0 || h<=0 || size_t(w)*h>67108864) throw std::runtime_error("Window is too large.");
     pixels.resize(size_t(w)*h);
 }
 void Surface::fill(Box b,Colour colour) {
-    b=clip.cut(b); if(!b.w) return;
-    for(int y=b.y;y<b.bottom();y++) std::fill_n(&at(b.x,y),b.w,colour);
+    if(b.w<=0 || b.h<=0) return;
+    auto rp=port(*this,colour);
+    raster().RectFill(rp,b.x,b.y,b.right()-1,b.bottom()-1);
 }
 void DrawBorder(Canvas &canvas,Box b,Colour c) {
     canvas.fill({b.x,b.y,b.w,1},c); canvas.fill({b.x,b.bottom()-1,b.w,1},c);
@@ -25,22 +67,14 @@ void Surface::round(Box b,int r,Colour c) {
     }
 }
 void Surface::line(double x,double y,double xx,double yy,Colour c,double t) {
-    double a=xx-x,b=yy-y,len=a*a+b*b;
-    int r=int(t*.5+2);
-    Box rect=clip.cut({int(std::min(x,xx))-r,int(std::min(y,yy))-r,int(std::abs(a))+2*r+2,int(std::abs(b))+2*r+2});
-    for(int j=rect.y;j<rect.bottom();++j) for(int i=rect.x;i<rect.right();++i) {
-        double k=len?std::clamp(((i-x)*a+(j-y)*b)/len,0.,1.):0;
-        double u=i-x-a*k,v=j-y-b*k;
-        double alpha=std::clamp(.5+t*.5-std::sqrt(u*u+v*v),0.,1.);
-        at(i,j)=blend(at(i,j),c,unsigned(255*alpha));
-    }
+    auto rp=port(*this,c,t);
+    auto &api=raster();
+    api.Move(rp,x,y);
+    api.Draw(rp,xx,yy);
 }
 void Surface::circle(int x,int y,int r,Colour c,double t) {
-    double u=x+r,v=y;
-    for(int i=1;i<=32;i++) {
-        double a=i*.19634954084936207,xx=x+r*std::cos(a),yy=y+r*std::sin(a);
-        line(u,v,xx,yy,c,t); u=xx; v=yy;
-    }
+    auto rp=port(*this,c,t);
+    raster().DrawEllipse(rp,x,y,r,r);
 }
 void DrawImage(Canvas &canvas,Box box,const Raster &im,double zoom,double dx,double dy,bool smooth,int alpha,Colour matte) {
     if(im.cols<=0 || im.rows<=0 || size_t(im.cols)*im.rows>im.pixels.size() || !(zoom>0)) return;

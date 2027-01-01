@@ -33,7 +33,6 @@ Section: libs
 Priority: optional
 Maintainer: Infiltrator Projects <noreply@infiltrator-projects.invalid>
 Homepage: https://github.com/Infiltrator-Projects/Intuition
-Replaces: infiltrator-file-requester (<< 0.3.0)
 X-Infiltrator-Source-Revision: $revision
 X-Infiltrator-Native-Profile: $profile
 Description: Intuition

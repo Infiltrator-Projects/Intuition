@@ -3,6 +3,8 @@
 Intuition provides native windows, display events, text rendering and drawing in C++17.
 The independent Debian package and native installer place `intuition.so` in `/System/Libraries/`.
 
+Intuition sends fills, line segments and ellipses to the installed `graphics.so` at runtime. The installer only installs Intuition.
+
 ## Windows
 
 Use `OpenScreen` and `CloseScreen` to manage the display connection.
