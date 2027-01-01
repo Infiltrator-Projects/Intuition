@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "surface.hpp"
-#include <infiltratr/graphics.hpp>
+#include "raster.hpp"
 #include <dlfcn.h>
 
 namespace {
@@ -55,16 +55,21 @@ void DrawBorder(Canvas &canvas,Box b,Colour c) {
     canvas.fill({b.x,b.y,b.w,1},c); canvas.fill({b.x,b.bottom()-1,b.w,1},c);
     canvas.fill({b.x,b.y,1,b.h},c); canvas.fill({b.right()-1,b.y,1,b.h},c);
 }
-void Surface::round(Box b,int r,Colour c) {
-    r=std::min({r,b.h/2,b.w/2});
-    if(r<=0) {fill(b,c); return;}
-    fill({b.x,b.y+r,b.w,b.h-2*r},c);
-    for(int i=0;i<r;i++) {
-        double d=r-i-.5;
-        int s=r-int(std::sqrt(r*r-d*d)+.5);
-        fill({b.x+s,b.y+i,b.w-2*s,1},c);
-        fill({b.x+s,b.bottom()-i-1,b.w-2*s,1},c);
+void fillRounded(graphics::RastPort rp,int x,int y,int width,int height,int radius) {
+    if(width<=0 || height<=0) return;
+    const int r=std::clamp(radius,0,std::min(width,height)/2);
+    const int right=x+width-1,bottom=y+height-1;
+    auto fill=raster().RectFill;
+    if(height>2*r) fill(rp,x,y+r,right,bottom-r);
+    for(int i=0;i<r;++i) {
+        const double d=r-i-.5;
+        const int inset=r-int(std::sqrt(double(r)*r-d*d)+.5);
+        fill(rp,x+inset,y+i,right-inset,y+i);
+        fill(rp,x+inset,bottom-i,right-inset,bottom-i);
     }
+}
+void Surface::round(Box b,int r,Colour c) {
+    fillRounded(port(*this,c),b.x,b.y,b.w,b.h,r);
 }
 void Surface::line(double x,double y,double xx,double yy,Colour c,double t) {
     auto rp=port(*this,c,t);

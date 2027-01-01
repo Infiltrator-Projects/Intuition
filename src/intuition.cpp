@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <infiltratr/intuition_v1.h>
+#include "raster.hpp"
 #include <stddef.h>
 
 typedef IfMenuLayoutV1 Layout;
@@ -326,23 +327,10 @@ static Rect inset(Rect rect, int d)
 
 static void fill(const Layout *l, const Canvas *c, Rect r, uint32_t colour, int radius)
 {
-    if (r.w <= 0 || r.h <= 0) return;
-    radius = min(radius, min(r.w, r.h) / 2);
-    int bottom = min(l->height, r.y + r.h);
-    for (int y = max(0, r.y); y < bottom; ++y) {
-        int edge = min(y - r.y, r.y + r.h - 1 - y);
-        int skip = 0;
-        if (edge < radius) {
-            int dy = 2 * (radius - edge) - 1;
-            for (; skip < radius; ++skip) {
-                int dx = 2 * (radius - skip) - 1;
-                if (dx*dx + dy*dy <= 4*radius*radius) break;
-            }
-        }
-        int end = min(l->width, r.x + r.w - skip);
-        uint32_t *line = c->pixels + (size_t)y * c->stride;
-        for (int x = max(0, r.x + skip); x < end; ++x) line[x] = colour;
-    }
+    // Keep the paint clip at the window edge even when the buffer has row padding.
+    graphics::RastPort rp{c->pixels, static_cast<size_t>(c->pixel_count), c->stride, l->height,
+                          0, 0, l->width, l->height, colour};
+    fillRounded(rp, r.x, r.y, r.w, r.h, radius);
 }
 
 static void tick(const Layout *l, const Canvas *c, Rect r, uint32_t colour)
