@@ -1,0 +1,4 @@
+{
+    global: infiltratr_intuition_v1;
+    local: *;
+};
