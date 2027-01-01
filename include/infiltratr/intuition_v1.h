@@ -55,6 +55,11 @@ typedef struct IfMenuColoursV1 {
     uint32_t panel, raised, border, ink, faint, muted, accent, selected, shadow;
 } IfMenuColoursV1;
 
+int SetMenuStrip(IfMenuStateV1 *state, uint32_t capacity, const IfMenuLayoutV1 *layout);
+void OnMenu(IfMenuItemV1 *item);
+void OffMenu(IfMenuItemV1 *item);
+const IfMenuItemV1 *ItemAddress(const IfMenuLayoutV1 *layout, int32_t group, int32_t index);
+
 typedef struct IfIntuitionV1 {
     uint32_t size, version;
     int (*init)(IfMenuStateV1 *state, uint32_t capacity, const IfMenuLayoutV1 *layout);

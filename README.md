@@ -2,7 +2,19 @@
 
 `intuition.so` draws menus and translates pointer and keyboard events into application commands.
 It uses the [menu layout](include/infiltratr/menu_v1.h) supplied by [GadTools](https://github.com/Infiltrator-Projects/GadTools).
-Each window has its own state. The host retains its event loop, text renderer and picture buffer.
+Each window has its own state. Applications can use the C menu interface independently or use the [native window interface](include/infiltratr/intuition/window.hpp).
+
+## Native windows
+
+`OpenWindow`, `CloseWindow`, `WindowLimits` and `SetWindowTitles` manage desktop windows.
+A parented window uses `Request` and `EndRequest`. The application supplies an icon callback, window class and sizing policy.
+`EasyRequestArgs` prepares a message and invokes the caller's presenter. GadTools supplies a standard presenter.
+`ActivateGadget` selects the focus and `DoubleClick` compares event times.
+
+`BeginRefresh` returns a canvas. Use `PrintIText`, `IntuiTextLength`, `DrawBorder` and `DrawImage` before `EndRefresh`.
+A Raster contains rows of 32-bit pixels. Decoding files and deciding what to display belong to the application.
+Use `SetMenuStrip` to initialise a layout and `ItemAddress` to look up an entry. `OnMenu` and `OffMenu` change an application's mutable entries.
+These Amiga names identify native Linux functions. The window API uses the project's C++17 types.
 
 ## Using the shared library
 
@@ -40,4 +52,4 @@ When a shortcut and a mouse selection refer to the same command, both return the
 ## Build
 
 GitHub Actions assembles the Linux amd64 library and headers in the `intuition-amd64` artifact.
-The shared object has no GUI toolkit dependency. The application supplies window events, text drawing and a canvas.
+The shared object has no GUI toolkit dependency. Window events, text drawing and canvas storage are available from the same library.

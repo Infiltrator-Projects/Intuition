@@ -1,4 +1,15 @@
 {
-    global: infiltratr_intuition_v1;
+    global:
+        infiltratr_intuition_v1;
+        SetMenuStrip; ItemAddress; OnMenu; OffMenu;
+        OpenWindow; CloseWindow; WindowLimits; SetWindowTitles;
+        Request; EndRequest; EasyRequestArgs; ActivateGadget; DoubleClick;
+        BeginRefresh; EndRefresh; IntuiTextLength; PrintIText; DrawImage; DrawBorder;
+        extern "C++" {
+            desktop::Display::*;
+            Canvas::*;
+            wrap*;
+            parseColour*;
+        };
     local: *;
 };

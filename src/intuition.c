@@ -20,7 +20,16 @@ static int hit(Rect r, int x, int y)
     return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
 }
 
-static int init(State *s, uint32_t capacity, const Layout *l)
+void OnMenu(Item *item) { if (item) item->flags &= ~IF_MENU_DISABLED; }
+void OffMenu(Item *item) { if (item) item->flags |= IF_MENU_DISABLED; }
+const Item *ItemAddress(const Layout *l, int32_t group, int32_t index)
+{
+    if (!l || !l->groups || group < 0 || group >= l->count || index < 0 ||
+        !l->groups[group].items || index >= l->groups[group].count) return NULL;
+    return &l->groups[group].items[index];
+}
+
+int SetMenuStrip(State *s, uint32_t capacity, const Layout *l)
 {
     if (!s || capacity < sizeof(*s) || !l || l->size < sizeof(*l) ||
         l->version != IF_MENU_ABI || !l->groups || l->count < 1 || l->count > IF_MENU_LIMIT ||
@@ -266,7 +275,7 @@ static uint32_t event(State *s, const IfMenuEventV1 *e, const char **command)
         int row = row_at(s, e->x, e->y);
         int changed = p->selected != row;
         p->selected = row;
-        if (click && row >= 0) return activate(s, &l->groups[p->group].items[row], command);
+        if (click && row >= 0) return activate(s, ItemAddress(l, p->group, row), command);
         return changed ? CHANGED : IF_MENU_CONSUMED;
     }
     int index = -1;
@@ -393,6 +402,6 @@ static int paint(const State *s, const Canvas *c, const IfMenuColoursV1 *colours
 
 const IfIntuitionV1 *infiltratr_intuition_v1(void)
 {
-    static const IfIntuitionV1 api = {sizeof(api), IF_MENU_ABI, init, popup, event, paint};
+    static const IfIntuitionV1 api = {sizeof(api), IF_MENU_ABI, SetMenuStrip, popup, event, paint};
     return &api;
 }

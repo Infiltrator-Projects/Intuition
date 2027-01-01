@@ -1,20 +1,25 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 CFLAGS ?= -O2
+CXXFLAGS ?= -O2
 DESTDIR ?=
 name := intuition
 so := build/$(name).so
 includes := include/infiltratr
-headers := $(includes)/$(name)_v1.h $(includes)/menu_v1.h
-flags := -std=c11 -fPIC -Wall -Wextra -Wpedantic -Werror
+headers := $(wildcard $(includes)/*.h $(includes)/*.hpp $(includes)/$(name)/*.hpp)
+sources := $(wildcard src/*.cpp)
+flags := -fPIC -Wall -Wextra -Wpedantic -Werror -Iinclude -I$(includes)/$(name)
 link := -Wl,--version-script=src/exports.map,-soname,$(name).so,-z,relro,-z,now,-z,defs
 
 .PHONY: all install
 all: $(so)
 
-$(so): src/$(name).c src/exports.map $(headers)
+build/$(name).o: src/$(name).c $(headers)
 	@mkdir -p build
-	$(CC) $(CPPFLAGS) -Iinclude $(flags) $(CFLAGS) -shared $< $(LDFLAGS) $(link) -o $@
+	$(CC) $(CPPFLAGS) $(flags) -std=c11 $(CFLAGS) -c $< -o $@
+
+$(so): build/$(name).o src/exports.map $(sources) $(headers) $(dependencies)
+	$(CXX) $(CPPFLAGS) $(flags) $(CXXFLAGS) -std=c++17 -pthread -shared $< $(sources) $(LDFLAGS) $(link) $(libs) -o $@
 
 install: $(so)
 	install -Dm644 $(so) "$(DESTDIR)/System/Libraries/$(name).so"
-	install -Dm644 $(includes)/$(name)_v1.h "$(DESTDIR)/usr/$(includes)/$(name)_v1.h"
-	install -Dm644 $(includes)/menu_v1.h "$(DESTDIR)/usr/$(includes)/menu_v1.h"
+	@for header in $(headers); do install -Dm644 "$$header" "$(DESTDIR)/usr/$$header" || exit 1; done
