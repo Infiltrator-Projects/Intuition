@@ -1,9 +1,9 @@
 {
     global:
         OpenScreen; CloseScreen;
-        OpenWindow; CloseWindow; WindowLimits; SetWindowTitles;
+        OpenWindow; OpenWindowTagList; CloseWindow; WindowLimits; SetWindowTitles;
         SetMenuStrip; ItemAddress; OnMenu; OffMenu;
-        Request; EndRequest; EasyRequestArgs; ActivateGadget; DoubleClick;
+        Request; EndRequest; EasyRequestArgs; BuildEasyRequestArgs; SysReqHandler; FreeSysRequest; ActivateGadget; DoubleClick;
         BeginRefresh; EndRefresh; IntuiTextLength; PrintIText; DrawImage; DrawBorder;
     local: *;
 };

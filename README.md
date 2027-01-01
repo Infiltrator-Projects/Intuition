@@ -19,3 +19,13 @@ Parented windows use `Request` and `EndRequest`. The caller supplies its icon, w
 `OnMenu` and `OffMenu` change availability. Intuition handles pointer events, shortcuts and painting on the attached strip.
 
 The public names follow intuition.library in AmigaOS 2.04. The arguments and ownership rules use this project's C++17 types.
+
+## Windows on an existing display
+
+[window_host.hpp](include/infiltratr/window_host.hpp) defines the renderer boundary.
+OpenWindowTagList applies window size, title, parent, modality and resizability.
+BuildEasyRequestArgs builds a notification or choice requester. SysReqHandler
+presents it once. The caller releases its reference with FreeSysRequest, including
+after an asynchronous start. The renderer must deliver exactly one completion on
+the display thread. A dismissed or invalid answer maps to the cancel button.
+The owner must remain valid through presentation and the client through completion.
