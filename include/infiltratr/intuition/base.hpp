@@ -149,8 +149,8 @@ void DrawImage(Canvas &,Box,const Raster &,double zoom,double dx=0,double dy=0,
                bool smooth=true,int alpha=0,Colour matte=0xffffff);
 int IntuiTextLength(const Text &,int size=14);
 }
-Strings wrap(const Text &s,int width,int size=14);
-Colour parseColour(const Text &s,Colour fallback);
+extern "C" Strings wrap(const Text &s,int width,int size=14);
+extern "C" Colour parseColour(const Text &s,Colour fallback);
 inline Colour blend(Colour dst,Colour src,unsigned coverage) {
     if(coverage>=255) return src&0xffffff;
     unsigned a=coverage+(coverage>>7), b=256-a;

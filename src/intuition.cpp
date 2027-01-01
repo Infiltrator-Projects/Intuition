@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include <infiltratr/intuition_v1.h>
 #include <stddef.h>
 
@@ -47,7 +48,11 @@ int SetMenuStrip(State *s, uint32_t capacity, const Layout *l)
         if (!g->title || t.x < 0 || t.w < 1 || t.w > l->width ||
             t.x > l->width - t.w || t.y || t.h != l->bar_height) return 0;
     }
-    *s = (State){.size = sizeof(*s), .version = IF_MENU_ABI, .layout = l, .hover = -1};
+    *s = State{};
+    s->size = sizeof(*s);
+    s->version = IF_MENU_ABI;
+    s->layout = l;
+    s->hover = -1;
     return 1;
 }
 
@@ -80,16 +85,16 @@ static Rect panel(const State *s)
     const IfMenuMetricsV1 *m = &l->metrics[s->pages[s->depth - 1].group];
     int top = s->pages[0].group < l->titles ? l->bar_height : 0;
     int h = min(l->height - top, m->height);
-    return (Rect){clamp(s->x, 0, l->width - m->width),
+    return Rect{clamp(s->x, 0, l->width - m->width),
                   clamp(s->y, top, l->height - h), m->width, h};
 }
 
-static int popup(State *s, int32_t group, int32_t x, int32_t y)
+int ShowMenu(State *s, int32_t group, int32_t x, int32_t y)
 {
     if (!valid(s) || group < 0 || group >= s->layout->count) return 0;
     s->depth = 1;
     s->hover = -1;
-    s->pages[0] = (Page){group, -1, 0};
+    s->pages[0] = Page{group, -1, 0};
     s->x = x;
     s->y = y;
     return 1;
@@ -125,7 +130,7 @@ static void reveal(State *s)
 static void title(State *s, int group, int keyboard)
 {
     const Layout *l = s->layout;
-    popup(s, group, l->metrics[group].title.x, l->bar_height);
+    ShowMenu(s, group, l->metrics[group].title.x, l->bar_height);
     if (keyboard) {
         s->pages[0].selected = next_item(&l->groups[group], -1, 1);
         reveal(s);
@@ -140,7 +145,7 @@ static uint32_t activate(State *s, const Item *item, const char **command)
             item->child >= s->layout->count || item->child <= s->pages[s->depth - 1].group)
             return IF_MENU_CONSUMED;
         const Group *g = &s->layout->groups[item->child];
-        s->pages[s->depth++] = (Page){item->child, next_item(g, -1, 1), 0};
+        s->pages[s->depth++] = Page{item->child, next_item(g, -1, 1), 0};
         reveal(s);
         return CHANGED;
     }
@@ -237,7 +242,7 @@ static int row_at(const State *s, int x, int y)
     return -1;
 }
 
-static uint32_t event(State *s, const IfMenuEventV1 *e, const char **command)
+uint32_t MenuInput(State *s, const IfMenuEventV1 *e, const char **command)
 {
     if (!command) return IF_MENU_PASS;
     *command = NULL;
@@ -276,7 +281,7 @@ static uint32_t event(State *s, const IfMenuEventV1 *e, const char **command)
         int changed = p->selected != row;
         p->selected = row;
         if (click && row >= 0) return activate(s, ItemAddress(l, p->group, row), command);
-        return changed ? CHANGED : IF_MENU_CONSUMED;
+        return changed ? uint32_t(CHANGED) : uint32_t(IF_MENU_CONSUMED);
     }
     int index = -1;
     for (int i = 0; i < l->titles; ++i) {
@@ -309,7 +314,7 @@ static const IfMenuColoursV1 standard_colours = {
 
 static Rect inset(Rect rect, int d)
 {
-    return (Rect){rect.x + d, rect.y + d, rect.w - 2*d, rect.h - 2*d};
+    return Rect{rect.x + d, rect.y + d, rect.w - 2*d, rect.h - 2*d};
 }
 
 static void fill(const Layout *l, const Canvas *c, Rect r, uint32_t colour, int radius)
@@ -338,18 +343,18 @@ static void tick(const Layout *l, const Canvas *c, Rect r, uint32_t colour)
     int y = r.y + r.h / 2;
     for (int i = 0; i < 12; ++i) {
         int offset = i < 4 ? i : 8 - i;
-        fill(l, c, (Rect){r.x + 6 + i, y + offset - 1, 2, 2}, colour, 0);
+        fill(l, c, Rect{r.x + 6 + i, y + offset - 1, 2, 2}, colour, 0);
     }
 }
 
-static int paint(const State *s, const Canvas *c, const IfMenuColoursV1 *colours)
+int DrawMenuStrip(const State *s, const Canvas *c, const IfMenuColoursV1 *colours)
 {
     if (!valid(s) || !c || c->size < sizeof(*c) || !c->pixels || !c->text || !c->measure) return 0;
     const Layout *l = s->layout;
     if (c->stride < l->width || (uint64_t)c->stride * l->height > c->pixel_count ||
         (uint64_t)c->stride * l->height > SIZE_MAX / sizeof(uint32_t)) return 0;
     const IfMenuColoursV1 *p = colours ? colours : &standard_colours;
-    fill(l, c, (Rect){0, 0, l->width, l->bar_height}, p->panel, 0);
+    fill(l, c, Rect{0, 0, l->width, l->bar_height}, p->panel, 0);
     for (int i = 0; i < l->titles; ++i) {
         Rect r = l->metrics[i].title;
         if (i == s->hover || (s->depth && s->pages[0].group == i))
@@ -360,7 +365,7 @@ static int paint(const State *s, const Canvas *c, const IfMenuColoursV1 *colours
     const Page *page = &s->pages[s->depth - 1];
     const Group *g = &l->groups[page->group];
     Rect box = panel(s);
-    fill(l, c, (Rect){box.x + 2, box.y + 4, box.w, box.h}, p->shadow, 6);
+    fill(l, c, Rect{box.x + 2, box.y + 4, box.w, box.h}, p->shadow, 6);
     fill(l, c, box, p->border, 6);
     fill(l, c, inset(box, 1), p->panel, 5);
     Rect inner = inset(box, l->padding);
@@ -373,7 +378,7 @@ static int paint(const State *s, const Canvas *c, const IfMenuColoursV1 *colours
         Rect row = {inner.x, y, inner.w, h};
         y += h;
         if (item->flags & IF_MENU_SEPARATOR) {
-            fill(l, c, (Rect){row.x + 8, row.y + h/2, row.w - 16, 1}, p->border, 0);
+            fill(l, c, Rect{row.x + 8, row.y + h/2, row.w - 16, 1}, p->border, 0);
             continue;
         }
         int on = enabled(item);
@@ -394,14 +399,9 @@ static int paint(const State *s, const Canvas *c, const IfMenuColoursV1 *colours
         c->text(c->context, name, item->label, l->label_size, on ? p->ink : p->muted, IF_MENU_ALIGN_START);
     }
     if (page->first > 0)
-        fill(l, c, (Rect){box.x + box.w/2 - 6, box.y + 1, 12, 2}, p->faint, 1);
+        fill(l, c, Rect{box.x + box.w/2 - 6, box.y + 1, 12, 2}, p->faint, 1);
     if (i < g->count)
-        fill(l, c, (Rect){box.x + box.w/2 - 6, box.y + box.h - 3, 12, 2}, p->faint, 1);
+        fill(l, c, Rect{box.x + box.w/2 - 6, box.y + box.h - 3, 12, 2}, p->faint, 1);
     return 1;
 }
 
-const IfIntuitionV1 *infiltratr_intuition_v1(void)
-{
-    static const IfIntuitionV1 api = {sizeof(api), IF_MENU_ABI, SetMenuStrip, popup, event, paint};
-    return &api;
-}

@@ -57,9 +57,10 @@ class Display {
 public:
     int width=0,height=0;
     const WindowStyle style;
-    explicit Display(WindowStyle options);
+    void initialise();
+    explicit Display(WindowStyle options):style(std::move(options)) {initialise();}
     Display(const Display &)=delete;
-    ~Display();
+    ~Display() {if(fd>=0) ::close(fd);}
     Id atom(const Text &);
     void property(Id,Id,Id,unsigned,const void *,size_t);
     void client(Id,Id,std::array<Id,5>,bool wm=false);

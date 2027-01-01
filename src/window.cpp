@@ -110,7 +110,7 @@ void Display::connectLocal() {
     }
     if(!formats.count(depth) || !trueColour) throw std::runtime_error("An RGB display is required.");
 }
-Display::Display(WindowStyle options):style(std::move(options)) {
+void Display::initialise() {
     try {
         connectLocal();
         gc=allocate();
@@ -121,7 +121,7 @@ Display::Display(WindowStyle options):style(std::move(options)) {
                     "XdndSelection","XdndActionCopy","text/uri-list","_INTUITION_SELECTION"}) atom(s);
     } catch(...) { if(fd>=0) ::close(fd); throw; }
 }
-Display::~Display() { if(fd>=0) ::close(fd); }
+
 Id Display::allocate() {
     serial+=step;
     if(!serial || (serial&~mask)) throw std::runtime_error("Display resources exhausted.");

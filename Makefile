@@ -1,25 +1,22 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-CFLAGS ?= -O2
 CXXFLAGS ?= -O2
 DESTDIR ?=
 name := intuition
 so := build/$(name).so
-includes := include/infiltratr
-headers := $(wildcard $(includes)/*.h $(includes)/*.hpp $(includes)/$(name)/*.hpp)
+headers := $(wildcard include/infiltratr/*.h include/infiltratr/*.hpp include/infiltratr/*/*.hpp)
 sources := $(wildcard src/*.cpp)
-flags := -fPIC -Wall -Wextra -Wpedantic -Werror -Iinclude -I$(includes)/$(name)
+flags := -std=c++17 -pthread -fPIC -Wall -Wextra -Wpedantic -Werror -Iinclude -Iinclude/infiltratr/$(name)
 link := -Wl,--version-script=src/exports.map,-soname,$(name).so,-z,relro,-z,now,-z,defs
 
-.PHONY: all install
+.PHONY: all install clean
 all: $(so)
 
-build/$(name).o: src/$(name).c $(headers)
+$(so): $(sources) src/exports.map $(headers) Makefile
 	@mkdir -p build
-	$(CC) $(CPPFLAGS) $(flags) -std=c11 $(CFLAGS) -c $< -o $@
-
-$(so): build/$(name).o src/exports.map $(sources) $(headers) $(dependencies)
-	$(CXX) $(CPPFLAGS) $(flags) $(CXXFLAGS) -std=c++17 -pthread -shared $< $(sources) $(LDFLAGS) $(link) $(libs) -o $@
+	$(CXX) $(CPPFLAGS) $(flags) $(CXXFLAGS) -shared $(sources) $(LDFLAGS) $(link) -ldl -o $@
 
 install: $(so)
 	install -Dm644 $(so) "$(DESTDIR)/System/Libraries/$(name).so"
-	@for header in $(headers); do install -Dm644 "$$header" "$(DESTDIR)/usr/$$header" || exit 1; done
+
+clean:
+	rm -rf build dist

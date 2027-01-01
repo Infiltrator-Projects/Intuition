@@ -60,19 +60,9 @@ void OnMenu(IfMenuItemV1 *item);
 void OffMenu(IfMenuItemV1 *item);
 const IfMenuItemV1 *ItemAddress(const IfMenuLayoutV1 *layout, int32_t group, int32_t index);
 
-typedef struct IfIntuitionV1 {
-    uint32_t size, version;
-    int (*init)(IfMenuStateV1 *state, uint32_t capacity, const IfMenuLayoutV1 *layout);
-    int (*popup)(IfMenuStateV1 *state, int32_t group, int32_t x, int32_t y);
-    /* Returns a bit mask of IfMenuResult. On selection, command points
-       into the application's menu definition. No application code is run. */
-    uint32_t (*event)(IfMenuStateV1 *state, const IfMenuEventV1 *input, const char **command);
-    /* A NULL palette selects the standard dark colours. */
-    int (*paint)(const IfMenuStateV1 *state, const IfMenuCanvasV1 *canvas, const IfMenuColoursV1 *palette);
-} IfIntuitionV1;
-
-typedef const IfIntuitionV1 *(*IfGetIntuitionV1)(void);
-const IfIntuitionV1 *infiltratr_intuition_v1(void);
+int ShowMenu(IfMenuStateV1 *,int32_t group,int32_t x,int32_t y);
+uint32_t MenuInput(IfMenuStateV1 *,const IfMenuEventV1 *,const char **command);
+int DrawMenuStrip(const IfMenuStateV1 *,const IfMenuCanvasV1 *,const IfMenuColoursV1 *);
 
 #ifdef __cplusplus
 }
