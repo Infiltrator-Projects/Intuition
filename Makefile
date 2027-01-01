@@ -6,7 +6,7 @@ so := build/$(name).so
 headers := $(wildcard src/*.hpp include/infiltratr/*.h include/infiltratr/*.hpp include/infiltratr/*/*.hpp)
 sources := $(wildcard src/*.cpp)
 flags := -std=c++17 -pthread -fPIC -Wall -Wextra -Wpedantic -Werror -Iinclude -Iinclude/infiltratr/$(name)
-link := -Wl,--version-script=src/exports.map,-soname,$(name).so,-z,relro,-z,now,-z,defs
+link := -Wl,--version-script=src/exports.map,-soname,Intuition.so,-z,relro,-z,now,-z,defs
 
 .PHONY: all install clean
 all: $(so)
@@ -16,7 +16,7 @@ $(so): $(sources) src/exports.map $(headers) Makefile
 	$(CXX) $(CPPFLAGS) $(flags) $(CXXFLAGS) -shared $(sources) $(LDFLAGS) $(link) -ldl -o $@
 
 install: $(so)
-	install -Dm644 $(so) "$(DESTDIR)/System/Libraries/$(name).so"
+	install -Dm644 $(so) "$(DESTDIR)/System/Libraries/Interface/Intuition.so"
 
 clean:
 	rm -rf build dist

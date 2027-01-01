@@ -16,8 +16,8 @@ struct Graphics {
     decltype(&graphics::Move) Move;
     decltype(&graphics::Draw) Draw;
     decltype(&graphics::DrawEllipse) DrawEllipse;
-    Graphics():library(dlopen("/System/Libraries/graphics.so",RTLD_NOW|RTLD_LOCAL)) {
-        if(!library) throw std::runtime_error("Cannot load graphics.so");
+    Graphics():library(dlopen("/System/Libraries/Interface/Graphics.so",RTLD_NOW|RTLD_LOCAL)) {
+        if(!library) throw std::runtime_error("Cannot load Graphics.so");
         try {
             RectFill=bind<decltype(RectFill)>(library,"RectFill");
             Move=bind<decltype(Move)>(library,"Move");

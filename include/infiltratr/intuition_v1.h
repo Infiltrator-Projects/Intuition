@@ -7,7 +7,7 @@
 extern "C" {
 #endif
 
-#define IF_INTUITION_PATH "/System/Libraries/intuition.so"
+#define IF_INTUITION_PATH "/System/Libraries/Interface/Intuition.so"
 
 enum IfMenuEventKind {
     IF_MENU_MOVE, IF_MENU_PRESS, IF_MENU_KEY, IF_MENU_WHEEL, IF_MENU_DISMISS

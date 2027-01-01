@@ -24,7 +24,7 @@ jobs:
           run="dist/intuition-$(cat VERSION)-native-installer.run"
           sed -e "s/@VERSION@/$(cat VERSION)/g" -e "s/@REVISION@/$GITHUB_SHA/g" packaging/installer.in > "$run"
           chmod +x "$run"
-          dpkg-deb --contents "dist/intuition_$(cat VERSION)_amd64.deb" | grep 'System/Libraries/'
+          dpkg-deb --contents "dist/intuition_$(cat VERSION)_amd64.deb" | grep -F 'System/Libraries/Interface/Intuition.so'
           nm -D --defined-only build/intuition.so
           for file in build/intuition.so; do
             readelf -d "$file" | grep NEEDED

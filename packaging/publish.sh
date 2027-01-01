@@ -31,7 +31,7 @@ if gh release view "$tag" --json isDraft > /dev/null 2>&1; then
 else
     gh release create "$tag" "dist/$run" "dist/$deb" --target "$GITHUB_SHA" --draft \
         --title "Intuition $version" \
-        --notes 'Installs /System/Libraries/intuition.so as an independent C++17 component. Windows, input, menu handling, text and drawing.'
+        --notes 'Installs /System/Libraries/Interface/Intuition.so as an independent C++17 component. Windows, input, menu handling, text and drawing.'
 fi
 verify draft
 gh release edit "$tag" --draft=false --latest
