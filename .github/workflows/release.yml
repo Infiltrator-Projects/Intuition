@@ -17,19 +17,22 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Build and package intuition.so
+      - name: Build and package Intuition.so
         run: |
           set -euo pipefail
           bash packaging/package.sh portable dist
           run="dist/intuition-$(cat VERSION)-native-installer.run"
           sed -e "s/@VERSION@/$(cat VERSION)/g" -e "s/@REVISION@/$GITHUB_SHA/g" packaging/installer.in > "$run"
           chmod +x "$run"
-          dpkg-deb --contents "dist/intuition_$(cat VERSION)_amd64.deb" | grep -F 'System/Libraries/Interface/Intuition.so'
-          nm -D --defined-only build/intuition.so
-          for file in build/intuition.so; do
-            readelf -d "$file" | grep NEEDED
-            if readelf -d "$file" | grep NEEDED | grep -Ev '\[(lib(c|stdc\+\+|m|gcc_s)\.so\.[0-9]+|ld-linux-x86-64\.so\.2)\]'; then exit 1; fi
-          done
+          package=$(mktemp -d)
+          dpkg-deb -x "dist/intuition_$(cat VERSION)_amd64.deb" "$package"
+          file="$package/System/Libraries/Interface/Intuition.so"
+          cmp build/Intuition.so "$file"
+          test "$(find "$package/System/Libraries" -name '*.so*' -print)" = "$file"
+          nm -D --defined-only "$file"
+          readelf -d "$file" | grep -F 'Library soname: [Intuition.so]'
+          readelf -d "$file" | grep NEEDED
+          if readelf -d "$file" | grep NEEDED | grep -Ev '\[(lib(c|stdc\+\+|m|gcc_s)\.so\.[0-9]+|ld-linux-x86-64\.so\.2)\]'; then exit 1; fi
       - name: Publish both installers
         env:
           GH_TOKEN: ${{ github.token }}

@@ -7,7 +7,7 @@ namespace {
 template<class Function>
 Function bind(void *library,const char *name) {
     auto entry=dlsym(library,name);
-    if(!entry) throw std::runtime_error(Text("Missing graphics.so function ")+name);
+    if(!entry) throw std::runtime_error(Text("Missing Graphics.so function ")+name);
     return reinterpret_cast<Function>(entry);
 }
 struct Graphics {
